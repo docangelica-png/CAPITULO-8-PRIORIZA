@@ -112,5 +112,64 @@ body{padding-top:102px!important;background:linear-gradient(125deg,#FFFDF8 0%,#F
   document.getElementById("ao-rst").onclick=()=>{if(confirm("¿Reiniciar selección y respuestas?")){localStorage.removeItem(K);location.reload();}};
 })();
 </script>
+<style>
+body{background:radial-gradient(circle at 14% 12%,rgba(234,177,188,.55),transparent 46%),radial-gradient(circle at 86% 18%,rgba(240,213,216,.85),transparent 44%),radial-gradient(circle at 50% 90%,rgba(223,159,166,.48),transparent 48%),#F6F1EE!important}
+svg{filter:drop-shadow(0 0 12px rgba(234,177,188,.85)) drop-shadow(0 0 24px rgba(255,245,247,.95));animation:aoWheelGlow 2.4s ease-in-out infinite}
+@keyframes aoWheelGlow{0%,100%{filter:drop-shadow(0 0 10px rgba(234,177,188,.65)) drop-shadow(0 0 20px rgba(255,245,247,.85))}50%{filter:drop-shadow(0 0 24px rgba(223,159,166,.98)) drop-shadow(0 0 40px rgba(255,245,247,1))}}
+</style>
+<script>
+(function(){
+  const selVoz = document.getElementById("ao-voz");
+  const selLang = document.getElementById("language");
+  const MR = /gonzalo|jorge|alvaro|carlos|diego|pablo|raul|guy|andrew|david|mark|male|hombre/i;
+  const FR = /salome|paola|sofia|camila|ximena|dalia|helena|sabina|monica|lucia|aria|jenny|ava|female|mujer/i;
+  function pickAO(code){
+    const vs = speechSynthesis.getVoices() || [];
+    const isEn = /^en/i.test(code), isF = /-f$/i.test(code);
+    let pool = vs.filter(v => isEn ? /^en/i.test(v.lang) : /^es/i.test(v.lang));
+    const g = pool.filter(v => isF ? (FR.test(v.name)||!MR.test(v.name)) : (MR.test(v.name)||!FR.test(v.name)));
+    if (g.length) pool = g;
+    const sc = v => (isF ? (FR.test(v.name)?20:-20) : (MR.test(v.name)?20:-20))
+      + (/online|natural|neural/i.test(v.name)?10:0)
+      + (!isEn && /es-co/i.test(v.lang)?9:0)
+      + (isEn && /en-us/i.test(v.lang)?4:0);
+    return pool.sort((a,b)=>sc(b)-sc(a))[0] || vs[0];
+  }
+  async function trBox(tl){
+    const u = "https:" + "/" + "/" + "translate." + "googleapis" + "." + "com/translate_a/single";
+    for (const el of document.querySelectorAll("textarea, input[type=text]")) {
+      if (!el.value || !el.value.trim() || /nombre|name/i.test(el.id + el.placeholder)) continue;
+      try {
+        const r = await fetch(u + "?client=gtx&sl=auto&tl=" + tl + "&dt=t&q=" + encodeURIComponent(el.value));
+        const j = await r.json();
+        el.value = (j[0] || []).map(x => x[0]).join("") || el.value;
+      } catch(e){}
+    }
+  }
+  function syncAll(){
+    if (!selVoz) return;
+    const tl = /^en/i.test(selVoz.value) ? "en" : "es";
+    document.documentElement.lang = tl;
+    if (selLang && selLang.value !== tl) {
+      selLang.value = tl;
+      selLang.dispatchEvent(new Event("change", {bubbles:true}));
+    }
+    trBox(tl);
+  }
+  if (selVoz) selVoz.addEventListener("change", syncAll);
+  const origSpeak = speechSynthesis.speak.bind(speechSynthesis);
+  speechSynthesis.speak = function(u){
+    if (selVoz && u) {
+      const v = pickAO(selVoz.value);
+      if (v) { u.voice = v; u.lang = v.lang; }
+      u.pitch = 1.0; u.rate = 0.96;
+    }
+    return origSpeak(u);
+  };
+  speechSynthesis.onvoiceschanged = function(){};
+  syncAll();
+})();
+</script>
 </body>
 </html>
+
